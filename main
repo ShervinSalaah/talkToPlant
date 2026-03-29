@@ -1,0 +1,178 @@
+#include <Servo.h>
+
+/* ---------- PIN DEFINITIONS ---------- */
+
+// Analog Inputs (LEFT)
+#define SOIL_PIN A0
+#define LDR_PIN A1
+#define TEMP_PIN A2
+#define HUMIDITY_PIN A3
+#define GAS_PIN A4
+#define TIME_PIN A5
+
+// Digital Inputs (LEFT)
+#define TALK_BUTTON 2
+#define FRIENDLY_BUTTON 4
+#define TRIG_PIN 6
+#define ECHO_PIN 7
+
+// Outputs (RIGHT)
+#define BUZZER_PIN 3
+#define SERVO_PIN 5
+#define AIR_PURIFIER 8
+#define RED_LED 9
+#define GREEN_LED 10
+#define BLUE_LED 11
+#define ARTIFICIAL_LIGHT 12
+
+Servo waterServo;
+
+/* ---------- VARIABLES ---------- */
+long duration;
+int distance;
+
+/* ---------- SETUP ---------- */
+void setup() {
+  Serial.begin(9600);
+
+  pinMode(TALK_BUTTON, INPUT_PULLUP);
+  pinMode(FRIENDLY_BUTTON, INPUT_PULLUP);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(AIR_PURIFIER, OUTPUT);
+  pinMode(ARTIFICIAL_LIGHT, OUTPUT);
+
+  pinMode(RED_LED, OUTPUT);
+  pinMode(GREEN_LED, OUTPUT);
+  pinMode(BLUE_LED, OUTPUT);
+
+  waterServo.attach(SERVO_PIN);
+  waterServo.write(0);
+
+  Serial.println("🌱 TALK TO YOUR PLANT – SMART SYSTEM 🌱");
+  Serial.println("📱 Prototype App Connected");
+}
+
+/* ---------- LOOP ---------- */
+void loop() {
+
+  int soil = analogRead(SOIL_PIN);
+  int lightVal = analogRead(LDR_PIN);
+  int gasVal = analogRead(GAS_PIN);
+  int timeVal = analogRead(TIME_PIN);
+
+  float voltage = analogRead(TEMP_PIN) * (5.0 / 1023.0);
+  float temperature = (voltage - 0.5) * 100;
+
+  // Ultrasonic
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+  duration = pulseIn(ECHO_PIN, HIGH, 25000);
+  distance = duration * 0.034 / 2;
+
+  bool talk = digitalRead(TALK_BUTTON) == LOW;
+  bool friendly = digitalRead(FRIENDLY_BUTTON) == LOW;
+
+  if (talk) {
+    bool problemDetected = false;
+
+    Serial.println("\n👂 Plant is talking...");
+
+    if (soil < 400) {
+      problemDetected = true;
+      Serial.println("💧 *gulp gulp* I'm thirsty! Thanks for the drink 💙");
+      setColor(0, 0, 255);
+      waterPlant();
+    }
+
+    if (lightVal < 300 && timeVal > 300 && timeVal < 800) {
+      problemDetected = true;
+      Serial.println("🌙 It's gloomy... turning on my sunshine lamp ☀️");
+      digitalWrite(ARTIFICIAL_LIGHT, HIGH);
+    }
+
+    if (temperature > 30) {
+      problemDetected = true;
+      Serial.println("🥵 Whew! Too hot!");
+      beep();
+    }
+
+    if (gasVal > 600) {
+      problemDetected = true;
+      Serial.println("😷 Air smells funny... purifying!");
+      digitalWrite(AIR_PURIFIER, HIGH);
+    }
+
+    if (distance < 20 && !friendly) {
+      problemDetected = true;
+      Serial.println("🚨 Who goes there?! Plant security activated 🌵🚓");
+      Serial.println("📸 Smile! You're on plant cam 📷");
+      alarm();
+    }
+
+    if (distance < 20 && friendly) {
+      problemDetected = true;
+      Serial.println("😊 Oh hi friend! I grow better when you're here 🌸");
+      setColor(255, 0, 255);
+    }
+
+    if (!problemDetected) {
+      Serial.println("🌿 Life is good... *heartbeat mode* ❤️");
+      plantHeartbeat();   // ⭐ ORIGINAL FEATURE
+    }
+
+    delay(2000);
+    resetOutputs();
+  }
+
+  delay(500);
+}
+
+/* ---------- FUNCTIONS ---------- */
+
+void setColor(int r, int g, int b) {
+  analogWrite(RED_LED, r);
+  analogWrite(GREEN_LED, g);
+  analogWrite(BLUE_LED, b);
+}
+
+void plantHeartbeat() {
+  for (int i = 0; i <= 255; i += 5) {
+    analogWrite(GREEN_LED, i);
+    delay(10);
+  }
+  for (int i = 255; i >= 0; i -= 5) {
+    analogWrite(GREEN_LED, i);
+    delay(10);
+  }
+}
+
+void waterPlant() {
+  waterServo.write(90);
+  delay(1500);
+  waterServo.write(0);
+}
+
+void beep() {
+  digitalWrite(BUZZER_PIN, HIGH);
+  delay(300);
+  digitalWrite(BUZZER_PIN, LOW);
+}
+
+void alarm() {
+  for (int i = 0; i < 3; i++) {
+    beep();
+    delay(200);
+  }
+}
+
+void resetOutputs() {
+  setColor(0, 0, 0);
+  digitalWrite(AIR_PURIFIER, LOW);
+  digitalWrite(ARTIFICIAL_LIGHT, LOW);
+}
